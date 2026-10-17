@@ -6,5 +6,5 @@
     "ril_format.py": "20f2116bf8af0b14c2d2746357adf2c41a8150a9df10ad9bf3fe25591688003e",
     "ril_framing.py": "1114b04cfb7987d00dabb3eff9b5610a6621f2e1e9d782d76ce2bfa69202d0b0"
   },
-  "changes": "Package-relative imports; original experiment sources preserved."
+  "changes": "Package-relative imports; Frame.program object view and Program-aware formatting. Original experiment sources remain unchanged."
 }

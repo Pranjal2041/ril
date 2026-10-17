@@ -106,4 +106,6 @@ def node_source(node):
 
 
 def format_record(record):
+    # Program keeps its lossless low-level representation explicitly available.
+    record = getattr(record, 'ast', record)
     return (record.label + ':' if record.label else '') + node_source(record.body)

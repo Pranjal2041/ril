@@ -1,16 +1,18 @@
 # Python API
 
-The distribution is `ril-lang`; import `ril`. Package version `0.1.0` and
+The distribution is `ril-lang`; import `ril`. Package version `0.2.0` and
 language version `1.2` are intentionally separate.
 
 ## Parsing
 
 | API | Result |
 | --- | --- |
-| `parse(source)` | One immutable `Record` AST, bare or framed |
+| `parse(source)` | One `Program` with named Python operation objects |
+| `parse_ast(source)` | Low-level `Record` AST, bare or framed |
 | `parse_record(body)` | One bare program AST |
 | `parse_frame(source)` | Exactly one frame; only whitespace outside it |
-| `extract(text)` | All framed ASTs; strict across the complete text |
+| `extract(text)` | All framed `Program` objects; strict across the complete text |
+| `extract_ast(text)` | The same extraction, returning low-level ASTs |
 | `scan(text)` | Diagnostic `Frame(source, record, error)` objects |
 | `StreamParser.feed(str)` | Newly completed diagnostic frames |
 | `ByteStreamParser.feed(bytes)` | Same, with incremental UTF-8 decoding |
@@ -19,7 +21,13 @@ language version `1.2` are intentionally separate.
 | `format_frame(record_or_body)` | Complete frame with escaped payload delimiters |
 | `grammar()` | Packaged EBNF string |
 
-`Record` has `body: Node` and optional `label`. Nodes have `kind` and `args`.
+`Program` provides `record.s`, `record.left.p`, and dictionary-style lookup.
+Its `body` retains the complete control-flow structure as contextual Python
+objects, and its `ast` retains the lossless `Record`. Streaming diagnostic
+frames expose the same object view as `frame.program` (None on error), while
+`frame.record` remains the low-level AST for compatibility.
+
+Low-level `Record` has `body: Node` and optional `label`. Nodes have `kind` and `args`.
 `Path`, `Select`, `Expr`, and `Symbol` retain typed structure. Numeric literals
 are `Decimal`. Frame errors never produce an executable AST. Parsing validates
 syntax; address, value-shape, bounds, and write-conflict checks require a runtime.
@@ -28,6 +36,91 @@ syntax; address, value-shape, bounds, and write-conflict checks require a runtim
 completed malformed frames as errors but raises on an incomplete tail. To keep
 completed results in that case, use the streaming parser directly. No-frame
 input returns an empty list; the CLI treats no-frame input as an error.
+
+## Parsed Python objects
+
+```python
+from ril import parse
+
+record = parse('s=3,-2/200')
+assert record.s.value == (3, -2)
+assert record.s.duration == 200
+assert record.s.operator == '='
+
+record = parse('click!128,128')
+assert record.click.arguments == (128, 128)
+
+record = parse('left{p~350,180,120/300 | grip=.4}')
+assert record.left.p.value == (350, 180, 120)
+assert record.left.grip.duration is None
+```
+
+Operation types are immutable dataclasses:
+
+| Syntax | Python type | Fields |
+| --- | --- | --- |
+| `s=3/200` | `Assignment` | `target`, `value`, `duration`, `operator` |
+| `s+=3`, `s:=(x=3)`, `s[0,1]#=(3,4)` | `Assignment` | Same fields; operator retains its spelling |
+| `p~1,2/200` | `Ramp` | `target`, `value`, `duration`, `curve`, `waypoints` |
+| `p~[(1,2)@100;(3,4)@200]` | `Ramp` | Final `value`; each waypoint has `value` and `at` |
+| `click!128,128` | `Call` | `target`, `arguments` |
+| `let s=xyz` | `Alias` | `name`, `target`; accessible through `record.s` |
+| `s^` | `Stop` | `target` |
+| `^reach` | `Cancel` | `name` |
+| `wait 20` | `Wait` | `duration` |
+| `a=1 > b=2` | `Sequence` | `steps` |
+| `a=1 \| b=2` | `Parallel` | `branches` |
+| `left{p=1,2}` | `Scope` | `target`, `body`; child targets are fully qualified |
+| `@20{s=1}` | `Delay` | `delay`, `body` |
+| `every 20/100{s=1}` | `Repeat` | `interval`, `duration`, `body` |
+| `if($ready){s=1}else{s=2}` | `Conditional` | `condition`, `then`, `otherwise` |
+| `when($ready)/100{s=1}` | `When` | `condition`, `timeout`, `body` |
+| `until($ready)/100{s=1/100}` | `Until` | `condition`, `timeout`, `body` |
+
+`Program.label` is the optional program name. `Program.steps` returns the
+top-level sequence steps, or a single-item tuple containing its body. It does
+not flatten nested parallel/conditional work. `format_record` and `format_frame`
+accept either a `Program` or an AST.
+
+Payloads use Python tuples, strings, booleans, None, `Decimal`, and `Symbol`.
+Record payloads use immutable `RecordValue` mappings with attribute access:
+`parse('x=(focus=(distance=4))').x.value.focus.distance == 4`. Use bracket access
+for keys such as `items` that collide with mapping methods.
+
+Expressions are preserved as `ValueExpression` objects, including unresolved
+references and arithmetic. Call `.evaluate(wire_state)` explicitly when an
+evaluated value is wanted. This uses the same RIL expression evaluator, not
+Python eval. Literal values and signed numeric literals are already native
+values. A tuple may contain both literals and expression objects.
+
+Address lookup follows these rules:
+
+- One occurrence returns one operation; repeated occurrences return a tuple
+  in source order. `parse('s=1 > s=2').s[1].value == 2`.
+- Dotted/scoped addresses support `record.left.p` or `record['left.p']`.
+- Exact selectors support `record.j[2]`, `record.j[2:4]`, and `record.j[2,8]`.
+  A wildcard can be read as `record['j[*]']`. Without a schema, selectors are
+  not expanded into individual indices that never appeared in the source.
+- Quoted keys work through `record.scene['a b']` or a complete RIL path string.
+- API names (`body`, `ast`, `steps`, `targets`, etc.) and underscore-prefixed
+  address names always remain accessible through brackets.
+- When a parent has both direct operations and child targets, its namespace
+  exposes exact parent operations as `.operations` and children by name.
+- Missing attributes raise `AttributeError`; missing keys raise `KeyError`.
+- `record.targets` lists unique source targets; `dir(record)` includes names.
+
+Named lookup includes operations inside conditions, delays, and loops. It is
+an index of source occurrences, **not a claim that those operations ran**.
+Use `body`/`steps` to inspect guards and scheduling, and a `Session` to execute.
+Pure parsing does not apply aliases or host conversion rules.
+
+### Migrating from 0.1
+
+`parse()`/`extract()` now return `Program` objects. For code that used
+`record.body.kind` or `record.body.args`, use `record.ast.body` or explicitly
+call `parse_ast()`/`extract_ast()`. `parse_record`, `parse_frame`,
+`frame.record`, and the runtime AST interfaces keep their original return
+types. The RIL language and execution semantics are unchanged.
 
 ## Interface declaration
 

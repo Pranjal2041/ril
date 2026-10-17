@@ -6,13 +6,21 @@ from .syntax import VERSION, Expr, Frame, Node, Parser, Path, Record, RILError, 
 from .runtime import Event, EventSpec, Handle, Runtime
 from .format import format_record
 from .framing import START, END, StreamParser, format_frame, parse_frame
-from .api import ByteStreamParser, extract, grammar, parse, scan
+from .api import ByteStreamParser, extract, extract_ast, grammar, parse, parse_ast, scan
 from .interface import Interface, Rule, Session
+from .objects import (Alias, Assignment, Call, Cancel, Conditional, Delay,
+                      Namespace, Parallel, Program, Ramp, RecordValue, Repeat,
+                      Scope, Sequence, Stop, Until, ValueExpression, Wait,
+                      Waypoint, When)
 
-__version__ = '0.1.0'
+__version__ = '0.2.0'
 LANGUAGE_VERSION = VERSION
 
 __all__ = ['VERSION', 'Expr', 'Frame', 'Node', 'Parser', 'Path', 'Record', 'RILError',
            'Select', 'StreamParser', 'Symbol', 'parse_record', 'Event', 'EventSpec', 'Handle', 'Runtime', 'format_record', 'LineStreamParser', 'START', 'END', 'format_frame', 'parse_frame',
            'ByteStreamParser', 'extract', 'grammar', 'parse', 'scan', 'Interface',
-           'Rule', 'Session', '__version__', 'LANGUAGE_VERSION']
+           'Rule', 'Session', '__version__', 'LANGUAGE_VERSION', 'parse_ast',
+           'extract_ast', 'Program', 'Assignment', 'Ramp', 'Call', 'Alias',
+           'Stop', 'Cancel', 'Wait', 'Sequence', 'Parallel', 'Scope', 'Delay',
+           'Repeat', 'Conditional', 'When', 'Until', 'Waypoint', 'RecordValue',
+           'ValueExpression', 'Namespace']

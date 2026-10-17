@@ -4,6 +4,7 @@ from importlib.resources import files
 
 from .framing import StreamParser, parse_frame
 from .syntax import Frame, RILError, Record, parse_record
+from .objects import Program
 
 
 def grammar() -> str:
@@ -11,9 +12,14 @@ def grammar() -> str:
     return files('ril').joinpath('grammar.ebnf').read_text(encoding='utf-8')
 
 
-def parse(source: str) -> Record:
-    """Parse one bare program or one complete frame, without surrounding prose."""
+def parse_ast(source: str) -> Record:
+    """Parse one bare program or one frame into the low-level immutable AST."""
     return parse_frame(source) if source.lstrip().startswith('«') else parse_record(source)
+
+
+def parse(source: str) -> Program:
+    """Parse one program into Python objects: parse('s=3/20').s.duration == 20."""
+    return Program(parse_ast(source))
 
 
 def scan(text: str, *, max_chars: int = 65536) -> list[Frame]:
@@ -28,7 +34,7 @@ def scan(text: str, *, max_chars: int = 65536) -> list[Frame]:
     return frames
 
 
-def extract(text: str, *, max_chars: int = 65536) -> list[Record]:
+def extract_ast(text: str, *, max_chars: int = 65536) -> list[Record]:
     """Extract all framed programs from mixed text; reject any malformed frame.
 
     The entire string is checked before returning anything. No frames yields
@@ -40,6 +46,11 @@ def extract(text: str, *, max_chars: int = 65536) -> list[Record]:
             raise RILError(f'Frame {index}: {frame.error or "missing record"}')
         records.append(frame.record)
     return records
+
+
+def extract(text: str, *, max_chars: int = 65536) -> list[Program]:
+    """Extract Python Program objects from mixed prose and framed statements."""
+    return [Program(record) for record in extract_ast(text, max_chars=max_chars)]
 
 
 class ByteStreamParser:

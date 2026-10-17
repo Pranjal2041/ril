@@ -21,6 +21,7 @@ jobs:
       - run: python -m examples.reference
       - run: python -m examples.bindings
       - run: python -m examples.gamepad
+      - run: python -m examples.objects
       - run: python -m build
       - name: Install and check the wheel without the checkout on sys.path
         run: |

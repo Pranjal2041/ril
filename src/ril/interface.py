@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from decimal import Decimal, localcontext
 from typing import Callable, Mapping
 
-from .api import extract, parse
+from .api import extract_ast as extract, parse_ast as parse
 from .format import format_record
 from .runtime import (ARITHMETIC_CONTEXT, Event, EventSpec, Runtime, evaluate,
                       get, leaves, normalize, number, parse_path, put, resolve)

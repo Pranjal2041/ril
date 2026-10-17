@@ -13,7 +13,7 @@ RIL has one fixed grammar. Applications define address names, shapes, aliases,
 units, bounds, and event signatures. Models can use different short names and
 numeric encodings while the host decodes them into the same application values.
 
-**Python 3.10+ · no runtime dependencies · package 0.1.0 · language 1.2.**
+**Python 3.10+ · no runtime dependencies · package 0.2.0 · language 1.2.**
 Private development repository; not published to PyPI. The distribution name
 is `ril-lang`, and the Python import is `ril`. Public package-name availability
 has not been reserved. No public redistribution license has been selected.
@@ -23,7 +23,7 @@ has not been reserved. No public redistribution license has been selected.
 With SSH access to this private repository:
 
 ```sh
-python -m pip install 'git+ssh://git@github.com/Pranjal2041/ril.git@v0.1.0'
+python -m pip install 'git+ssh://git@github.com/Pranjal2041/ril.git@v0.2.0'
 ```
 
 Or clone using an authenticated GitHub CLI and install locally:
@@ -39,8 +39,11 @@ python -m pip install .
 ```python
 from ril import extract, parse, format_frame, grammar
 
-record = parse('s=3,-2/200')       # one bare program, returned as a typed AST
+record = parse('s=3,-2/200')
 assert record == parse('«s=3,-2/200»')
+assert record.s.value == (3, -2)
+assert record.s.duration == 200   # ticks, milliseconds by default
+assert record.s.operator == '='
 
 records = extract('''
 Action: move the stick, then click.
@@ -49,9 +52,44 @@ Some explanation.
 «click!128,128»
 ''')
 assert len(records) == 2
+assert records[0].s.value == (3, -2)
+assert records[1].click.arguments == (128, 128)
 print(format_frame(records[0]))
 print(grammar())                 # the packaged EBNF
 ```
+
+Parsing returns a Python `Program` object. Named operations are available as
+attributes, nested addresses become nested objects, and each operation exposes
+the fields relevant to it:
+
+```python
+record = parse('left.p~350,180,120/300 | right.grip=.4')
+assert record.left.p.value == (350, 180, 120)
+assert record.left.p.duration == 300
+assert record.right.grip.duration is None  # persistent assignment
+
+record = parse('camera:=(focus=(distance=4;auto=on))')
+assert record.camera.value.focus.distance == 4
+assert record.camera.value.focus.auto is True
+
+record = parse('s=1/100 > s=2/200')
+assert record.s[0].value == 1              # repeated names are not overwritten
+assert record.s[1].duration == 200
+assert record.steps[0] == record.s[0]      # sequence structure is preserved
+```
+
+`Assignment` exposes `value`, `duration`, and `operator`; `Call` exposes
+`arguments`; `Ramp` adds `waypoints` and `curve`. `record.body` preserves
+sequences, parallel branches, conditions, waits, and other control flow as
+Python objects. `record.ast` provides the original AST when needed. Numeric
+values remain exact `Decimal` instances; the integer comparisons above work
+directly. Use `record['body']` for an address that collides with an API name.
+
+Named lookup is a view of source occurrences, not executed final state. Both
+branches of a conditional remain present. Aliases and rules are applied by a
+`Session`; parsing alone never executes a command. Expressions referencing
+state remain `ValueExpression` objects with explicit `evaluate(state)`.
+See the [object API](docs/api.md#parsed-python-objects) for selectors and types.
 
 `extract()` checks the entire input and raises `RILError` if any frame is
 malformed or incomplete. It never executes anything. Bare commands in prose
@@ -169,7 +207,7 @@ for chunk in ['Action: move. «s=3,', '-2/200»', ' «s=0,0»']:
     for frame in parser.feed(chunk):
         if frame.error:
             raise RILError(frame.error)
-        print(frame.record)
+        print(frame.program)      # same Python object API as parse()
 parser.finish()                  # rejects an unfinished frame
 ```
 
@@ -223,6 +261,7 @@ application persistence. See [API details](docs/api.md) for error and unit rules
 - [Interface and runtime API](docs/api.md)
 - [Dual-arm virtual game controller](examples/gamepad.py)
 - [Aliases, scaling, and event payloads](examples/bindings.py)
+- [Parsed objects and contextual fields](examples/objects.py)
 - [13 cross-domain reference examples](examples/reference.py)
 
 ```sh
@@ -246,6 +285,7 @@ python -m unittest discover -s tests -v
 python -m examples.reference
 python -m examples.bindings
 python -m examples.gamepad
+python -m examples.objects
 python -m pip install build
 python -m build
 ```

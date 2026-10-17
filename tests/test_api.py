@@ -20,8 +20,8 @@ class ApiTests(unittest.TestCase):
         text = 'Action: First. «let s=xyz» Then «s=3» «text!"«quoted»"»'
         result = extract(text)
         self.assertEqual(len(result), 3)
-        self.assertEqual(result[0], parse_record('let s=xyz'))
-        self.assertEqual(result[-1], parse_record('text!"«quoted»"'))
+        self.assertEqual(result[0].ast, parse_record('let s=xyz'))
+        self.assertEqual(result[-1].ast, parse_record('text!"«quoted»"'))
         self.assertEqual(extract('Just prose: x=3.'), [])
 
     def test_errors_are_reported_not_dropped(self):

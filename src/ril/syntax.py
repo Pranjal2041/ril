@@ -51,6 +51,12 @@ class Frame:
     record: Record | None = None
     error: str | None = None
 
+    @property
+    def program(self):
+        """Python object view for a valid frame; None for a malformed frame."""
+        from .objects import Program
+        return Program(self.record) if self.record is not None else None
+
 
 NUMBER = r'(?:(?:0|[1-9][0-9]*)(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?'
 LEXER = re.compile(
