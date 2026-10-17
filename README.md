@@ -13,7 +13,7 @@ RIL has one fixed grammar. Applications define address names, shapes, aliases,
 units, bounds, and event signatures. Models can use different short names and
 numeric encodings while the host decodes them into the same application values.
 
-**Python 3.10+ · no runtime dependencies · package 0.2.0 · language 1.2.**
+**Python 3.10+ · no runtime dependencies · package 0.2.1 · language 1.2.**
 Private development repository; not published to PyPI. The distribution name
 is `ril-lang`, and the Python import is `ril`. Public package-name availability
 has not been reserved. No public redistribution license has been selected.
@@ -23,7 +23,7 @@ has not been reserved. No public redistribution license has been selected.
 With SSH access to this private repository:
 
 ```sh
-python -m pip install 'git+ssh://git@github.com/Pranjal2041/ril.git@v0.2.0'
+python -m pip install 'git+ssh://git@github.com/Pranjal2041/ril.git@v0.2.1'
 ```
 
 Or clone using an authenticated GitHub CLI and install locally:
@@ -53,7 +53,7 @@ Some explanation.
 ''')
 assert len(records) == 2
 assert records[0].s.value == (3, -2)
-assert records[1].click.arguments == (128, 128)
+assert records[1].click.value == (128, 128)
 print(format_frame(records[0]))
 print(grammar())                 # the packaged EBNF
 ```
@@ -78,8 +78,11 @@ assert record.s[1].duration == 200
 assert record.steps[0] == record.s[0]      # sequence structure is preserved
 ```
 
-`Assignment` exposes `value`, `duration`, and `operator`; `Call` exposes
-`arguments`; `Ramp` adds `waypoints` and `curve`. `record.body` preserves
+`Assignment`, `Call`, and `Ramp` all expose `target`, `value`, `duration`, and
+`operator`. A call's `value` is always its positional argument tuple; its
+`duration` is `None` and its `operator` is `!`. `Call.arguments` remains a
+compatibility alias for `value`. `Ramp` adds `waypoints` and `curve`, with
+operator `~`. `record.body` preserves
 sequences, parallel branches, conditions, waits, and other control flow as
 Python objects. `record.ast` provides the original AST when needed. Numeric
 values remain exact `Decimal` instances; the integer comparisons above work
@@ -188,7 +191,7 @@ session = Interface(
 session.apply('«click!3,4»')
 event, = session.drain_events()
 assert event.address == ('click',)
-assert event.arguments == (30, 40, 'left')
+assert event.value == (30, 40, 'left')
 ```
 
 `EventSpec` declares argument shapes and trailing defaults. Event rules require

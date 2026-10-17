@@ -168,10 +168,13 @@ class InterfaceTests(unittest.TestCase):
             event_rules={'c': [Rule('args[0,1]', scale=10)]}).session()
         s.apply('«c!3,4» «c!1,2,"right"»')
         events = s.drain_events()
+        self.assertIs(events[0].value, events[0].arguments)
+        self.assertEqual(events[0].value, (D(30), D(40), 'left'))
         self.assertEqual(events[0].arguments, (D(30), D(40), 'left'))
         self.assertEqual(events[1].arguments, (D(10), D(20), 'right'))
         self.assertEqual(events[0].address, ('click',))
         self.assertEqual(s.runtime.events[0].arguments, (D(3), D(4), 'left'))
+        self.assertEqual(s.runtime.events[0].value, (D(3), D(4), 'left'))
 
     def test_event_rules_require_declared_shape_and_valid_selectors(self):
         for events, rules in [(['click'], {'click': [Rule('args[0]')]}),

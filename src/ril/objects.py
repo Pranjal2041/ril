@@ -107,12 +107,35 @@ class Ramp:
     duration: int
     waypoints: tuple[Waypoint, ...] = ()
     curve: str = 'linear'
+    operator: str = field(default='~', init=False)
 
 
-@dataclass(frozen=True)
+_MISSING = object()
+
+
+@dataclass(frozen=True, init=False)
 class Call:
     target: str
-    arguments: tuple
+    value: tuple
+    duration: None = field(default=None, init=False)
+    operator: str = field(default='!', init=False)
+
+    def __init__(self, target: str, value=_MISSING, *, arguments=_MISSING):
+        # Keep the 0.2.0 keyword constructor while making value canonical in
+        # attribute access, repr, pattern matching, and dataclass conversion.
+        if value is _MISSING:
+            if arguments is _MISSING:
+                raise TypeError("Call requires 'value'")
+            value = arguments
+        elif arguments is not _MISSING:
+            raise TypeError("Pass either 'value' or 'arguments', not both")
+        object.__setattr__(self, 'target', target)
+        object.__setattr__(self, 'value', value)
+
+    @property
+    def arguments(self):
+        """Compatibility alias for value; new code should use value."""
+        return self.value
 
 
 @dataclass(frozen=True)

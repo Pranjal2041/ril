@@ -1,6 +1,6 @@
 # Python API
 
-The distribution is `ril-lang`; import `ril`. Package version `0.2.0` and
+The distribution is `ril-lang`; import `ril`. Package version `0.2.1` and
 language version `1.2` are intentionally separate.
 
 ## Parsing
@@ -48,22 +48,25 @@ assert record.s.duration == 200
 assert record.s.operator == '='
 
 record = parse('click!128,128')
-assert record.click.arguments == (128, 128)
+assert record.click.value == (128, 128)
+assert record.click.duration is None
+assert record.click.operator == '!'
 
 record = parse('left{p~350,180,120/300 | grip=.4}')
 assert record.left.p.value == (350, 180, 120)
+assert record.left.p.operator == '~'
 assert record.left.grip.duration is None
 ```
 
 Operation types are immutable dataclasses:
 
-| Syntax | Python type | Fields |
+| Syntax | Python type | Attributes |
 | --- | --- | --- |
 | `s=3/200` | `Assignment` | `target`, `value`, `duration`, `operator` |
 | `s+=3`, `s:=(x=3)`, `s[0,1]#=(3,4)` | `Assignment` | Same fields; operator retains its spelling |
-| `p~1,2/200` | `Ramp` | `target`, `value`, `duration`, `curve`, `waypoints` |
+| `p~1,2/200` | `Ramp` | `target`, `value`, `duration`, `operator`, `curve`, `waypoints` |
 | `p~[(1,2)@100;(3,4)@200]` | `Ramp` | Final `value`; each waypoint has `value` and `at` |
-| `click!128,128` | `Call` | `target`, `arguments` |
+| `click!128,128` | `Call` | `target`, `value`, `duration` (None), `operator` (`!`) |
 | `let s=xyz` | `Alias` | `name`, `target`; accessible through `record.s` |
 | `s^` | `Stop` | `target` |
 | `^reach` | `Cancel` | `name` |
@@ -76,6 +79,21 @@ Operation types are immutable dataclasses:
 | `if($ready){s=1}else{s=2}` | `Conditional` | `condition`, `then`, `otherwise` |
 | `when($ready)/100{s=1}` | `When` | `condition`, `timeout`, `body` |
 | `until($ready)/100{s=1/100}` | `Until` | `condition`, `timeout`, `body` |
+
+Assignments, calls, and ramps share `target`, `value`, `duration`, and
+`operator`. Call payloads always retain the positional argument tuple:
+
+```python
+assert parse('click!128,128').click.value == (128, 128)
+assert parse('text!"hello"').text.value == ('hello',)
+assert parse('move!(1,2)').move.value == ((1, 2),)  # one tuple argument
+assert parse('close!').close.value == ()
+```
+
+`Call.arguments` remains a read-only compatibility alias for `Call.value`.
+Both `Call('click', value=(1, 2))` and the older
+`Call('click', arguments=(1, 2))` are accepted; supplying both is an error.
+Dataclass conversion and representation use the canonical field `value`.
 
 `Program.label` is the optional program name. `Program.steps` returns the
 top-level sequence steps, or a single-item tuple containing its body. It does
@@ -211,8 +229,9 @@ returns that handle rather than reexecuting it. IDs are local to a session,
 not a cross-process exactly-once guarantee. Do not mix raw runtime IDs with
 Session batch IDs; the latter use a reserved `batch:` namespace.
 
-Events contain `tick`, `tick_ns`, canonical `address` tuple, `arguments`, and
-`record_id`. `drain_events` preserves event order and defaults to decoded
+Events expose the payload as `value`, alongside `tick`, `tick_ns`, canonical
+`address` tuple, and `record_id`. The existing `arguments` field remains
+available; `value` is a read-only alias. `drain_events` preserves event order and defaults to decoded
 arguments. Conversion errors leave the cursor untouched. A successful drain
 consumes the cursor before your external delivery succeeds; use an application
 queue/acknowledgement mechanism if delivery needs durability. Event handlers

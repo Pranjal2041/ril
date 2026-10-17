@@ -13,7 +13,7 @@ from .objects import (Alias, Assignment, Call, Cancel, Conditional, Delay,
                       Scope, Sequence, Stop, Until, ValueExpression, Wait,
                       Waypoint, When)
 
-__version__ = '0.2.0'
+__version__ = '0.2.1'
 LANGUAGE_VERSION = VERSION
 
 __all__ = ['VERSION', 'Expr', 'Frame', 'Node', 'Parser', 'Path', 'Record', 'RILError',

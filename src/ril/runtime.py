@@ -270,6 +270,11 @@ class Event:
     tick_ns: int = 1_000_000
 
     @property
+    def value(self):
+        """Event payload, using the same accessor as parsed operations."""
+        return self.arguments
+
+    @property
     def time_ns(self):
         return self.tick * self.tick_ns
 

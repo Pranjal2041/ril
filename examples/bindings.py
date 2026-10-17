@@ -17,7 +17,7 @@ def main():
     session.apply(text, batch_id='demo')
     assert session.value('s') == {'x': D(30), 'y': D(-20)}
     event, = session.drain_events()
-    assert event.arguments == (D(30), D(40), 'left')
+    assert event.value == (D(30), D(40), 'left')
     session.observe('sensor', D('.3'))
     assert session.value('sensor', wire=True) == D(3)
     print('Aliases, wildcard scaling, event conversion, retry deduplication, and inverse observations passed.')

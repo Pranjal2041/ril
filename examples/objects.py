@@ -13,7 +13,10 @@ def main():
     assert isinstance(record.body, Parallel)
     assert record.left.p.duration == 300
     assert isinstance(record.click, Call)
-    assert record.click.arguments == (128, 128)
+    assert record.click.value == (128, 128)
+    assert record.click.duration is None
+    assert record.click.operator == '!'
+    assert record.left.p.operator == '~'
 
     record = parse('s=1/100 > s=2/200')
     assert [step.value for step in record.s] == [1, 2]
@@ -24,7 +27,7 @@ def main():
 
     first, second = extract('Explain. «s=3/200» Then «click!128,128»')
     assert first.s.value == 3
-    assert second.click.arguments == (128, 128)
+    assert second.click.value == (128, 128)
     print('Named access, contextual fields, nested values, repeated commands, and extraction passed.')
 
 

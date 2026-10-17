@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1
+
+Assignments, calls, and ramps now share `target`, `value`, `duration`, and
+`operator`. Read call payloads through `record.click.value`; the tuple preserves
+argument count and nesting. `Call.arguments` and its constructor keyword remain
+supported for compatibility. Runtime events also expose `.value`.
+
+Parsing, formatting, and execution semantics are unchanged.
+
 ## 0.2.0
 
 `parse()` and `extract()` now return Python `Program` objects with direct named

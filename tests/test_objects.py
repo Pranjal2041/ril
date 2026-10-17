@@ -1,5 +1,5 @@
 from copy import deepcopy
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, asdict, replace
 from decimal import Decimal as D
 import unittest
 import pickle
@@ -21,11 +21,48 @@ class ObjectTests(unittest.TestCase):
         self.assertEqual(record, parse('«s=3,-2/200»'))
 
     def test_event_arguments_are_not_one_tuple_argument(self):
-        record = parse('click!128,128 | move!(1,2) | close!')
+        record = parse('click!128,128 | move!(1,2) | close! | text!"hello"')
         self.assertIsInstance(record.click, Call)
-        self.assertEqual(record.click.arguments, (D(128), D(128)))
-        self.assertEqual(record.move.arguments, ((D(1), D(2)),))
-        self.assertEqual(record.close.arguments, ())
+        self.assertEqual(record.click.value, (D(128), D(128)))
+        self.assertEqual(record.move.value, ((D(1), D(2)),))
+        self.assertEqual(record.close.value, ())
+        self.assertEqual(record.text.value, ('hello',))
+
+    def test_common_operation_fields(self):
+        record = parse('s=3,-2/200 | click!128,128 | p~1,2/300')
+        actual = [(op.target, op.value, op.duration, op.operator)
+                  for op in record.body.branches]
+        self.assertEqual(actual, [('s', (D(3), D(-2)), 200, '='),
+                                  ('click', (D(128), D(128)), None, '!'),
+                                  ('p', (D(1), D(2)), 300, '~')])
+
+    def test_call_value_and_compatibility(self):
+        call = parse('click!128,128').click
+        self.assertIs(call.arguments, call.value)
+        self.assertEqual(Call('click', value=(128, 128)), call)
+        self.assertEqual(Call('click', arguments=(128, 128)), call)
+        self.assertEqual(Call('click', (128, 128)), call)
+        with self.assertRaises(TypeError):
+            Call('click')
+        with self.assertRaises(TypeError):
+            Call('click', value=(1, 2), arguments=(3, 4))
+
+    def test_call_dataclass_interoperability(self):
+        call = parse('click!128,128').click
+        self.assertEqual(asdict(call), {'target': 'click', 'value': (D(128), D(128)),
+                                        'duration': None, 'operator': '!'})
+        self.assertIn('value=', repr(call))
+        self.assertNotIn('arguments=', repr(call))
+        self.assertEqual(replace(call, value=(1, 2)), Call('click', (1, 2)))
+        self.assertEqual(deepcopy(call), call)
+        self.assertEqual(pickle.loads(pickle.dumps(call)), call)
+        with self.assertRaises(FrozenInstanceError):
+            call.value = (1, 2)
+        match call:
+            case Call(target, value):
+                self.assertEqual((target, value), ('click', (D(128), D(128))))
+            case _:
+                self.fail('Call must support positional pattern matching')
 
     def test_nested_paths_and_scopes(self):
         record = parse('left{p~350,180,120/300 | grip=.4} | right.p=1,2,3')
@@ -143,7 +180,7 @@ class ObjectTests(unittest.TestCase):
     def test_mixed_text_extraction_returns_objects(self):
         a, b = extract('Action: go. «s=3,-2/200» next «click!128,128»')
         self.assertEqual(a.s.duration, 200)
-        self.assertEqual(b.click.arguments, (D(128), D(128)))
+        self.assertEqual(b.click.value, (D(128), D(128)))
         self.assertEqual(extract_ast('«s=1»')[0], parse('s=1').ast)
 
     def test_stream_frame_program_view_and_error(self):
