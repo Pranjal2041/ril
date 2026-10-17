@@ -1,0 +1,10 @@
+{
+  "language_version": "1.2",
+  "source_files_sha256": {
+    "ril_syntax.py": "430f7a986a0d0b1bc5a41e944261abbc0cf6c6664983e0733ac49090001ee028",
+    "ril_runtime.py": "5290ac93b395a4049e020076d9ad9ed7393b3e9d519de0643cdf0c19582ab18c",
+    "ril_format.py": "20f2116bf8af0b14c2d2746357adf2c41a8150a9df10ad9bf3fe25591688003e",
+    "ril_framing.py": "1114b04cfb7987d00dabb3eff9b5610a6621f2e1e9d782d76ce2bfa69202d0b0"
+  },
+  "changes": "Package-relative imports; original experiment sources preserved."
+}

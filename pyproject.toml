@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ril-lang"
+version = "0.1.0"
+description = "Real-time Interaction Language: parsing, streaming, interface bindings, and timed execution"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{name = "Pranjal Aggarwal"}]
+dependencies = []
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Programming Language :: Python :: 3",
+  "Operating System :: OS Independent",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+]
+
+[project.scripts]
+ril = "ril.cli:main"
+
+[project.urls]
+Repository = "https://github.com/Pranjal2041/ril"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+ril = ["grammar.ebnf"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]

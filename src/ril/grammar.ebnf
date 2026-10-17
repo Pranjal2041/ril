@@ -1,0 +1,38 @@
+frame        = "«" packet "»" ;
+packet       = alias | [ IDENT ":" ] sequence ;
+alias        = "let" IDENT "=" path ;
+sequence     = parallel { ">" parallel } ;
+parallel     = primary { "|" primary } ;
+primary      = block | path block | command | "^" IDENT
+             | "wait" UINT | "@" UINT block
+             | "if" "(" expr ")" block [ "else" block ]
+             | ("when" | "until") "(" expr ")" "/" POSINT block
+             | "every" POSINT "/" POSINT block ;
+block        = "{" sequence "}" ;
+command      = path "^"
+             | path "!" [ atom { "," atom } ]
+             | path update payload [ "/" POSINT ]
+             | path "~" ( payload "/" POSINT | trajectory ) [ ":" curve ] ;
+update       = "=" | ":=" | "#=" | "+=" | "-=" | "*=" ;
+curve        = "linear" | "smooth" ;
+trajectory   = "[" point { ";" point } "]" ;
+point        = payload "@" POSINT ;
+payload      = atom { "," atom } ;
+path         = IDENT { "." IDENT | "[" selection "]" } ;
+selection    = "*" | STRING { "," STRING } | UINT { "," UINT }
+             | [ UINT ] ":" [ UINT ] [ ":" POSINT ] ;
+expr         = disjunction ;
+disjunction  = conjunction { "||" conjunction } ;
+conjunction  = equality { "&&" equality } ;
+equality     = comparison { ("==" | "!=") comparison } ;
+comparison   = sum { ("<" | "<=" | ">" | ">=") sum } ;
+sum          = product { ("+" | "-") product } ;
+product      = atom { ("*" | "/" | "%") atom } ;
+atom         = NUMBER | STRING | IDENT | "$" path
+             | ("+" | "-" | "!") atom
+             | IDENT "(" [ expr { "," expr } ] ")"
+             | "(" expr ")" | tuple | record ;
+tuple        = "(" ")" | "(" expr "," ")"
+             | "(" expr "," expr { "," expr } ")" ;
+record       = "(" ";" ")" | "(" field { ";" field } ")" ;
+field        = (IDENT | STRING) "=" expr ;
